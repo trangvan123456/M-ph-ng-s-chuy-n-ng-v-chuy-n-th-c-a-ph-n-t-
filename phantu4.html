@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Mô phỏng sự chuyển động và sự chuyển thể của các phân tử</title>
+<style>
+    body {
+        font-family: 'Segoe UI', sans-serif;
+        margin: 0;
+        padding: 0;
+        background: linear-gradient(to top, #d0f0ff, #fff);
+        transition: background 1s ease;
+        text-align: center;
+    }
+    h2 {
+        margin-top: 20px;
+        color: #333;
+    }
+    .panel {
+        display: flex;
+        justify-content: center;
+        gap: 20px;
+        flex-wrap: wrap;
+        margin: 20px;
+    }
+    .panel div {
+        background: #f0f0f0;
+        padding: 10px 16px;
+        border-radius: 10px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        font-weight: bold;
+        min-width: 120px;
+    }
+    #controls {
+        margin: 10px;
+    }
+    button {
+        padding: 10px 18px;
+        margin: 5px;
+        font-size: 16px;
+        border: none;
+        border-radius: 8px;
+        background-color: #3498db;
+        color: white;
+        cursor: pointer;
+        transition: background 0.3s;
+    }
+    button:hover {
+        background-color: #2980b9;
+    }
+    input[type="range"] {
+        width: 200px;
+    }
+    canvas {
+        background-color: #ffffff;
+        border: 3px solid #555;
+        border-radius: 12px;
+        box-shadow: 0 0 10px rgba(0,0,0,0.2);
+        margin-top: 20px;
+    }
+</style>
+</head>
+<body>
+
+<h2>Mô phỏng sự chuyển động và sự chuyển thể của các phân tử</h2>
+
+<div class="panel">
+    <div>🌡️ Nhiệt độ: <span id="temp">0</span>°C</div>
+    <div>🧪 Áp suất: <span id="pressure">1.00</span> atm</div>
+    <div>🔄 Trạng thái: <span id="state">❄️ Rắn</span></div>
+    <div>🔢 Số phân tử: <span id="count">0</span></div>
+    <div>⚡ Vận tốc TB: <span id="speed">0.00</span></div>
+</div>
+
+<div id="controls">
+    <button onclick="increaseTemp()">Tăng nhiệt 🔥</button>
+    <button onclick="decreaseTemp()">Giảm nhiệt ❄️</button>
+    <button onclick="reset()">Đặt lại</button><br>
+    <label>Điều chỉnh áp suất: </label>
+    <input type="range" min="0.5" max="2.0" step="0.1" value="1.0" id="pressureSlider" oninput="changePressure(this.value)">
+    <span id="pressureValue">1.00</span> atm
+</div>
+
+<canvas id="canvas" width="700" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const tempDisplay = document.getElementById("temp");
+const pressureDisplay = document.getElementById("pressure");
+const stateDisplay = document.getElementById("state");
+const countDisplay = document.getElementById("count");
+const speedDisplay = document.getElementById("speed");
+const pressureValueDisplay = document.getElementById("pressureValue");
+
+let temperature = 0;
+let pressure = 1.0;
+let particles = [];
+let state = "solid";
+
+class Particle {
+    constructor(x, y) {
+        this.baseX = x;
+        this.baseY = y;
+        this.x = x;
+        this.y = y;
+        this.outside = false;
+        this.setVelocity();
+    }
+    setVelocity() {
+        let speedFactor = 1 / pressure; // áp suất cao → vận tốc giảm
+        if (state === "solid") {
+            this.vx = (Math.random() * 0.5 - 0.25) * speedFactor;
+            this.vy = (Math.random() * 0.5 - 0.25) * speedFactor;
+        } else if (state === "liquid") {
+            this.vx = (Math.random() * 2 - 1) * speedFactor;
+            this.vy = (Math.random() * 2 - 1) * speedFactor;
+        } else {
+            this.vx = (Math.random() * 6 - 3) * speedFactor;
+            this.vy = (Math.random() * 6 - 3) * speedFactor;
+        }
+    }
+    move() {
+        if (state === "solid") {
+            this.x = this.baseX + Math.sin(Date.now() * 0.005 + this.baseX) * 2;
+            this.y = this.baseY + Math.cos(Date.now() * 0.005 + this.baseY) * 2;
+        } else {
+            this.x += this.vx;
+            this.y += this.vy;
+            if (!this.outside) {
+                if (this.x <= 100 || this.x >= 600) this.vx *= -1;
+                if (this.y <= 100 || this.y >= 400) this.vy *= -1;
+                if (state === "gas" && temperature >= 120 && Math.random() < 0.01) {
+                    this.outside = true;
+                    this.vx *= 2;
+                    this.vy *= 2;
+                }
+            }
+        }
+    }
+    draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = this.outside ? "#aaa" : "#00BFFF";
+        ctx.fill();
+        ctx.strokeStyle = "#1E90FF";
+        ctx.stroke();
+    }
+    getSpeed() {
+        return Math.sqrt(this.vx ** 2 + this.vy ** 2);
+    }
+}
+
+function drawPot() {
+    ctx.fillStyle = "#eee";
+    ctx.fillRect(100, 100, 500, 300);
+    ctx.strokeStyle = "#555";
+    ctx.strokeRect(100, 100, 500, 300);
+}
+
+function updateState() {
+    // Ngưỡng chuyển thể thay đổi theo áp suất
+    let meltPoint = 50; // °C
+    let boilPoint = 100 * pressure; // áp suất cao → sôi ở nhiệt độ cao hơn
+
+    if (temperature < meltPoint) {
+        state = "solid";
+        stateDisplay.textContent = "❄️ Rắn";
+        document.body.style.background = "#d0f0ff";
+    } else if (temperature < boilPoint) {
+        state = "liquid";
+        stateDisplay.textContent = "💧 Lỏng";
+        document.body.style.background = "#a0e0ff";
+    } else {
+        state = "gas";
+        stateDisplay.textContent = "💨 Khí";
+        document.body.style.background = "#ffcccc";
+    }
+
+    particles.forEach(p => p.setVelocity());
+
+    pressureDisplay.textContent = pressure.toFixed(2);
+
+    let totalSpeed = particles.reduce((sum, p) => sum + p.getSpeed(), 0);
+    let avgSpeed = totalSpeed / particles.length;
+    speedDisplay.textContent = avgSpeed.toFixed(2);
+}
+
+function increaseTemp() {
+    if (temperature < 200) {
+        temperature += 10;
+        tempDisplay.textContent = temperature;
+        updateState();
+    }
+}
+
+function decreaseTemp() {
+    if (temperature > 0) {
+        temperature -= 10;
+        tempDisplay.textContent = temperature;
+        updateState();
+    }
+}
+
+function reset() {
+    temperature = 0;
+    pressure = 1.0;
+    document.getElementById("pressureSlider").value = pressure;
+    pressureValueDisplay.textContent = pressure.toFixed(2);
+    tempDisplay.textContent = temperature;
+    particles.forEach(p => p.outside = false);
+    updateState();
+}
+
+function changePressure(value) {
+    pressure = parseFloat(value);
+    pressureValueDisplay.textContent = pressure.toFixed(2);
+    updateState();
+}
+
+function initParticles() {
+    particles = [];
+    const spacing = 40;
+    const cols = Math.floor(400 / spacing);
+    const rows = Math.floor(250 / spacing);
+    const startX = 150;
+    const startY = 130;
+    for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < rows; j++) {
+            let x = startX + i * spacing;
+            let y = startY + j * spacing;
+            particles.push(new Particle(x, y));
+        }
+    }
+    countDisplay.textContent = particles.length;
+}
+
+function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawPot();
+    particles.forEach(p => {
+        p.move();
+        p.draw();
+    });
+    requestAnimationFrame(animate);
+}
+
+updateState();
+initParticles();
+animate();
+</script>
+
+</body>
+</html>
